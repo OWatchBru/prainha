@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Prainha">
+<meta name="theme-color" content="#0f7b84">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Prainha Branca: custos</title>
+<meta name="claude:search" content="Aplicativo de celular, no estilo iPhone, para dividir os custos de um bate e volta de carro até a praia. Mostra quanto cada pessoa paga, um gráfico de rosca e o detalhe por item, e deixa editar distância, consumo, preço da gasolina, pedágios, estacionamento e desgaste com recálculo na hora. Tem abas Resumo, Ajustes e Comparar, e um botão para copiar o resumo.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--cell:light-dark(#fff,#1c1c1e);--ink:light-dark(#000,#fff);--sub:light-dark(#6c6c70,#98989f);--sep:light-dark(#c6c6c8,#38383a);--fill:light-dark(#e9e9eb,#2c2c2e);--teal:light-dark(#0f7b84,#2bb3bd);--amber:#f2a516;--orange:#e8590c;--purple:light-dark(#7048e8,#9775fa);--pink:#d6336c;--bar:light-dark(rgba(249,249,249,.88),rgba(22,22,24,.86))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:28px}
+.top small{color:var(--sub);font-size:15px}
+.share-btn{border:0;background:none;color:var(--teal);font-size:17px;padding:10px 0 10px 12px;cursor:pointer}
+h1{font-size:34px;font-weight:700;letter-spacing:.01em;line-height:1.1;margin:6px 0 2px}
+.lead{color:var(--sub);font-size:15px;margin:0 0 16px}
+</style>
+<main class="app">
+<div class="top"><small>Domingo, 13/12 · saindo de Itapevi</small><button class="share-btn" id="copy">Copiar resumo</button></div>
+<h1>Praia Branca</h1>
+<p class="lead">Bate e volta de Prisma 1.4 automático · <span id="chip-p"></span> · <span id="chip-km"></span></p>
+
+<style>
+.hero{background:var(--teal);color:#fff;border-radius:22px;padding:22px 20px 18px;margin-bottom:16px}
+.hero p{margin:0;font-size:15px;opacity:.85}
+.hero .big{font-size:52px;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:6px 0 14px;opacity:1;font-variant-numeric:tabular-nums}
+.hero dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding-top:14px;border-top:1px solid rgba(255,255,255,.25)}
+.hero dt{font-size:12px;opacity:.8}
+.hero dd{margin:2px 0 0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+</style>
+<section class="hero" aria-live="polite">
+<p>Cada um paga (só o carro)</p>
+<p class="big" id="pp">—</p>
+<dl>
+<div><dt>Total do carro</dt><dd id="total">—</dd></div>
+<div><dt>Com almoço</dt><dd id="almoco-pp">—</dd></div>
+<div><dt>Por km</dt><dd id="km-cost">—</dd></div>
+</dl>
+</section>
+
+<style>
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--fill);border-radius:9px;padding:2px;margin:0 0 18px}
+.seg button{border:0;background:none;border-radius:7px;padding:7px 4px;font-size:14px;font-weight:500;min-height:34px;cursor:pointer}
+.seg button[aria-selected=true]{background:var(--cell);box-shadow:0 1px 3px rgba(0,0,0,.15),0 0 0 .5px rgba(0,0,0,.04);font-weight:600}
+.view[hidden]{display:none}
+.h2{font-size:13px;color:var(--sub);text-transform:none;margin:22px 16px 7px;font-weight:400}
+.group{background:var(--cell);border-radius:12px;overflow:hidden}
+.card{background:var(--cell);border-radius:12px;padding:16px}
+</style>
+<nav class="seg" role="tablist" aria-label="Seções">
+<button role="tab" data-tab="resumo" aria-selected="true">Resumo</button>
+<button role="tab" data-tab="ajustes" aria-selected="false">Ajustes</button>
+<button role="tab" data-tab="comparar" aria-selected="false">Comparar</button>
+</nav>
+
+<style>
+.donut{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;align-items:center}
+.donut svg{width:132px;height:132px;display:block}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:15px}
+.legend i{width:10px;height:10px;border-radius:50%}
+.legend b{font-weight:600;font-variant-numeric:tabular-nums}
+.legend span small{color:var(--sub)}
+.item{padding:12px 16px;position:relative}
+.item+.item::before{content:"";position:absolute;left:16px;right:0;top:0;border-top:.5px solid var(--sep)}
+.item .row{display:flex;justify-content:space-between;gap:10px;font-size:16px}
+.item .row b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.item .meta{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;margin-top:2px;font-variant-numeric:tabular-nums}
+.track{height:6px;border-radius:3px;background:var(--fill);margin-top:8px;overflow:hidden}
+.track div{height:100%;border-radius:3px;transition:width .25s ease}
+.note{color:var(--sub);font-size:13px;margin:8px 16px 0;line-height:1.4}
+@media(max-width:360px){.donut{grid-template-columns:1fr;justify-items:center}}
+</style>
+<section class="view" id="v-resumo" role="tabpanel">
+<div class="card donut"><svg viewBox="0 0 42 42" role="img" id="donut" aria-label="Composição do custo"></svg><ul class="legend" id="legend"></ul></div>
+<p class="h2">Detalhe por item</p>
+<div class="group" id="items"></div>
+<p class="note">Comida, bebida e barco até a praia ficam fora do total do carro. O almoço entra só no valor "Com almoço".</p>
+</section>
+
+<style>
+.cell{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 16px;position:relative}
+.cell+.cell::before{content:"";position:absolute;left:16px;right:0;top:0;border-top:.5px solid var(--sep)}
+.cell label,.cell>span{flex:1;font-size:17px}
+.cell small{display:block;color:var(--sub);font-size:13px}
+.inp{display:flex;align-items:center;gap:4px;color:var(--sub);font-size:17px}
+.inp input{width:92px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:17px;text-align:right;padding:8px 0;font-variant-numeric:tabular-nums}
+.inp input:focus{outline:none;color:var(--teal)}
+.inp input:disabled{opacity:.35}
+.stepper{display:flex;background:var(--fill);border-radius:8px;overflow:hidden}
+.stepper button{border:0;background:none;width:46px;height:32px;font-size:20px;cursor:pointer}
+.stepper button+button{border-left:.5px solid var(--sep)}
+.switch{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;margin:0;cursor:pointer;transition:background .2s;flex:none}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.switch:checked{background:#34c759}.switch:checked::after{transform:translateX(20px)}
+.switch:focus-visible,.stepper button:focus-visible,.seg button:focus-visible,.reset:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.mini-seg{display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:8px;padding:2px;margin:4px 16px 12px}
+.mini-seg button{border:0;background:none;border-radius:6px;padding:6px;font-size:13px;min-height:32px;cursor:pointer}
+.mini-seg button[aria-pressed=true]{background:var(--cell);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.reset{display:block;width:100%;border:0;background:var(--cell);color:var(--teal);border-radius:12px;min-height:46px;font-size:17px;margin-top:22px;cursor:pointer}
+</style>
+<section class="view" id="v-ajustes" role="tabpanel" hidden>
+<p class="h2">Viagem</p>
+<div class="group">
+<div class="cell"><span>Pessoas no carro</span><span class="inp" style="gap:12px"><b id="pes-label" style="color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums">4</b><span class="stepper"><button data-step="-1" aria-label="Menos uma pessoa">−</button><button data-step="1" aria-label="Mais uma pessoa">+</button></span></span></div>
+<div class="cell"><label for="dist">Distância ida e volta</label><span class="inp"><input id="dist" data-f inputmode="decimal">km</span></div>
+</div>
+
+<p class="h2">Gasolina</p>
+<div class="group">
+<div class="cell"><label for="preco">Preço do litro</label><span class="inp">R$<input id="preco" data-f inputmode="decimal"></span></div>
+<div class="cell"><label for="consumo">Consumo na estrada</label><span class="inp"><input id="consumo" data-f inputmode="decimal">km/l</span></div>
+<div class="cell"><label for="tanque">Tanque</label><span class="inp"><input id="tanque" data-f inputmode="decimal">L</span></div>
+<div class="cell" style="display:block;padding:10px 0 0"><span style="display:block;padding:0 16px;font-size:13px;color:var(--sub)">Dividir entre todos</span>
+<div class="mini-seg" id="modo"><button data-m="consumo" aria-pressed="true">Só o que a viagem gasta</button><button data-m="tanque" aria-pressed="false">O tanque cheio</button></div></div>
+</div>
+
+<p class="h2">Pedágios</p>
+<div class="group">
+<div class="cell"><label for="imi_ida">Imigrantes, descida</label><span class="inp">R$<input id="imi_ida" data-f inputmode="decimal"></span></div>
+<div class="cell"><label for="imi_volta">Imigrantes, subida</label><span class="inp">R$<input id="imi_volta" data-f inputmode="decimal"></span></div>
+<div class="cell"><label for="ran_ida">Rangoni, ida</label><span class="inp">R$<input id="ran_ida" data-f inputmode="decimal"></span></div>
+<div class="cell"><label for="ran_volta">Rangoni, volta</label><span class="inp">R$<input id="ran_volta" data-f inputmode="decimal"></span></div>
+<div class="cell"><label for="rodoanel">Rodoanel, ida e volta</label><span class="inp">R$<input id="rodoanel" data-f inputmode="decimal"></span></div>
+</div>
+<p class="note">A Imigrantes cobra por pórtico, sem cabine. Sem tag, paguem as duas passagens em até 30 dias no app Pedágio Digital da Ecovias.</p>
+
+<p class="h2">Outros</p>
+<div class="group">
+<div class="cell"><label for="estac">Estacionamento</label><span class="inp">R$<input id="estac" data-f inputmode="decimal"></span></div>
+<div class="cell"><label for="desg_on">Incluir desgaste do carro<small>Pneu, óleo e manutenção</small></label><input type="checkbox" class="switch" id="desg_on" data-f></div>
+<div class="cell"><label for="desg_km">Desgaste por km</label><span class="inp">R$<input id="desg_km" data-f inputmode="decimal"></span></div>
+<div class="cell"><label for="extras">Extras divididos</label><span class="inp">R$<input id="extras" data-f inputmode="decimal"></span></div>
+<div class="cell"><label for="almoco">Almoço e bebida por pessoa</label><span class="inp">R$<input id="almoco" data-f inputmode="decimal"></span></div>
+</div>
+<button class="reset" id="reset">Voltar para a média</button>
+</section>
+
+<style>
+.cmp td,.cmp th{padding:11px 10px;font-size:15px;text-align:right;font-variant-numeric:tabular-nums;border-top:.5px solid var(--sep)}
+.cmp{width:100%;border-collapse:collapse}
+.cmp th{font-size:12px;color:var(--sub);font-weight:500;border-top:0}
+.cmp td:first-child,.cmp th:first-child{text-align:left;padding-left:16px}
+.cmp td:last-child{color:var(--teal);font-weight:600;padding-right:16px}
+.cmp tr.tot td{font-weight:700}
+.why{list-style:none;margin:0;padding:0}
+.why li{padding:12px 16px;font-size:15px;line-height:1.4;position:relative}
+.why li+li::before{content:"";position:absolute;left:16px;right:0;top:0;border-top:.5px solid var(--sep)}
+.why b{display:block;font-weight:600;margin-bottom:2px}
+</style>
+<section class="view" id="v-comparar" role="tabpanel" hidden>
+<p class="h2">Este painel × outro cálculo × média usada</p>
+<div class="group scroll"><table class="cmp" id="cmp"><thead><tr><th>Item</th><th>Este</th><th>Outro</th><th>Média</th></tr></thead><tbody></tbody></table></div>
+<p class="h2">Por que deram diferente</p>
+<div class="group"><ul class="why">
+<li><b>Combustível</b>O outro usou 300 km, 10 km/l e R$ 6,38 o litro. Este usava 290 km, 12 km/l e os seus R$ 6,09. A média ficou com 295 km e 11 km/l, mantendo os seus R$ 6,09.</li>
+<li><b>Desgaste</b>O outro incluía R$ 0,25 por km; este deixava de fora. A média usa R$ 0,225 por km, ligado.</li>
+<li><b>Rangoni</b>O outro contou ida e volta, este só a ida. Ficou com as duas, por segurança.</li>
+<li><b>Rodoanel e estacionamento</b>Os dois eram estimativas. A média ficou no meio.</li>
+</ul></div>
+</section>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,20px);background:var(--bar);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:var(--ink);padding:12px 18px;border-radius:14px;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const DEF = {pessoas:4, dist:295, preco:6.09, consumo:11, tanque:54, imi_ida:20.3, imi_volta:20.3, ran_ida:19.2, ran_volta:19.2, rodoanel:27.3, estac:35, desg_on:true, desg_km:0.225, extras:0, almoco:60, modo:'consumo'};
+const CMP = [['Combustível',147.18,191.40,163.32],['Imigrantes',40.60,40.60,40.60],['Rangoni',19.20,38.40,38.40],['Rodoanel',14.60,40.00,27.30],['Estacionamento',40.00,30.00,35.00],['Desgaste',0,75.00,66.38],['Total do carro',261.58,415.40,371.00,1],['Por pessoa',65.40,103.85,92.75,1]];
+const KEY = 'prainha-app-v1';
+const brl = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const n1 = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+const pctF = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:0});
+const $ = (id) => document.getElementById(id);
+const parse = (s) => { s = String(s ?? '').replace(/\s|R\$/g,''); if (!s) return 0; if (s.includes(',')) s = s.replace(/\./g,'').replace(',','.'); const v = parseFloat(s); return isFinite(v) ? v : 0; };
+const show = (v) => String(v).replace('.',',');
+
+let st = Object.assign({}, DEF);
+try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) st = Object.assign(st, saved); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+
+const inputs = [...document.querySelectorAll('[data-f]')];
+function fill() {
+  for (const el of inputs) { if (el.type === 'checkbox') el.checked = !!st[el.id]; else el.value = show(st[el.id]); }
+  $('desg_km').disabled = !st.desg_on;
+  $('pes-label').textContent = st.pessoas;
+  for (const b of document.querySelectorAll('#modo button')) b.setAttribute('aria-pressed', b.dataset.m === st.modo);
+}
+
+function calc() {
+  const pes = Math.max(1, st.pessoas);
+  const litros = st.modo === 'tanque' ? st.tanque : (st.consumo > 0 ? st.dist / st.consumo : 0);
+  const comb = litros * st.preco;
+  const imi = st.imi_ida + st.imi_volta, ran = st.ran_ida + st.ran_volta, rod = st.rodoanel;
+  const desg = st.desg_on ? st.dist * st.desg_km : 0;
+  const ped = imi + ran + rod;
+  const total = comb + ped + st.estac + desg + st.extras;
+  return {pes, litros, comb, imi, ran, rod, ped, desg, total, pp: total / pes,
+    items: [
+      ['⛽','Combustível', (st.modo === 'tanque' ? 'tanque cheio, ' : '≈ ') + new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(litros) + ' L', comb, 'var(--teal)'],
+      ['🛣️','Imigrantes','descida e subida', imi, 'var(--amber)'],
+      ['🌉','Rangoni','Guarujá', ran, 'var(--amber)'],
+      ['🔁','Rodoanel','ida e volta', rod, 'var(--amber)'],
+      ['🅿️','Estacionamento','perto da balsa', st.estac, 'var(--orange)'],
+      ['🔧','Desgaste', new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(st.dist) + ' km', desg, 'var(--purple)'],
+      ['🎒','Extras','divididos', st.extras, 'var(--pink)']
+    ].filter((i) => i[3] > 0),
+    groups: [['Combustível', comb, 'var(--teal)'], ['Pedágios', ped, 'var(--amber)'], ['Estacionamento', st.estac, 'var(--orange)'], ['Desgaste', desg, 'var(--purple)'], ['Extras', st.extras, 'var(--pink)']].filter((g) => g[1] > 0)};
+}
+
+function render() {
+  const c = calc();
+  $('pp').textContent = brl.format(c.pp);
+  $('total').textContent = brl.format(c.total);
+  $('almoco-pp').textContent = brl.format(c.pp + st.almoco);
+  $('km-cost').textContent = st.dist > 0 ? brl.format(c.total / st.dist) : '—';
+  $('chip-p').textContent = c.pes + (c.pes === 1 ? ' pessoa' : ' pessoas');
+  $('chip-km').textContent = '~' + new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(st.dist) + ' km';
+
+  const svg = $('donut'), sum = c.groups.reduce((a, g) => a + g[1], 0);
+  let off = 25, rings = '<circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--fill)" stroke-width="6"/>';
+  if (sum > 0) for (const g of c.groups) { const p = g[1] / sum * 100; rings += `<circle cx="21" cy="21" r="15.915" fill="none" stroke="${g[2]}" stroke-width="6" stroke-dasharray="${p} ${100 - p}" stroke-dashoffset="${off}"/>`; off -= p; }
+  svg.innerHTML = rings;
+  svg.setAttribute('aria-label', 'Composição do custo: ' + c.groups.map((g) => g[0] + ' ' + brl.format(g[1])).join(', '));
+  $('legend').innerHTML = c.groups.map((g) => `<li><i style="background:${g[2]}"></i><span>${g[0]} <small>${pctF.format(g[1] / sum)}</small></span><b>${brl.format(g[1])}</b></li>`).join('');
+
+  const max = Math.max(...c.items.map((i) => i[3]), 1);
+  $('items').innerHTML = c.items.map((i) => `<div class="item"><div class="row"><span>${i[0]} ${i[1]}</span><b>${brl.format(i[3])}</b></div><div class="meta"><span>${i[2]}</span><span>${brl.format(i[3] / c.pes)} por pessoa</span></div><div class="track"><div style="width:${Math.max(2, i[3] / max * 100)}%;background:${i[4]}"></div></div></div>`).join('');
+}
+
+for (const el of inputs) {
+  el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+    st[el.id] = el.type === 'checkbox' ? el.checked : parse(el.value);
+    if (el.type === 'checkbox') $('desg_km').disabled = !st.desg_on;
+    save(); render();
+  });
+  if (el.type !== 'checkbox') el.addEventListener('blur', () => { el.value = show(st[el.id]); });
+}
+for (const b of document.querySelectorAll('[data-step]')) b.addEventListener('click', () => {
+  st.pessoas = Math.min(9, Math.max(1, st.pessoas + Number(b.dataset.step)));
+  $('pes-label').textContent = st.pessoas; save(); render();
+});
+for (const b of document.querySelectorAll('#modo button')) b.addEventListener('click', () => {
+  st.modo = b.dataset.m; fill(); save(); render();
+});
+$('reset').addEventListener('click', () => {
+  st = Object.assign({}, DEF);
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  fill(); render(); toast('Valores voltaram para a média');
+});
+
+const tabs = [...document.querySelectorAll('[data-tab]')];
+function go(name) {
+  if (!['resumo','ajustes','comparar'].includes(name)) name = 'resumo';
+  for (const t of tabs) t.setAttribute('aria-selected', t.dataset.tab === name);
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'v-' + name;
+}
+for (const t of tabs) t.addEventListener('click', () => { go(t.dataset.tab); try { history.replaceState(null, '', '#' + t.dataset.tab); } catch (e) { location.hash = t.dataset.tab; } });
+addEventListener('hashchange', () => go(location.hash.slice(1)));
+
+$('cmp').tBodies[0].innerHTML = CMP.map((r) => `<tr${r[4] ? ' class="tot"' : ''}><td>${r[0]}</td><td>${brl.format(r[1])}</td><td>${brl.format(r[2])}</td><td>${brl.format(r[3])}</td></tr>`).join('');
+
+let tt;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
+
+$('copy').addEventListener('click', async () => {
+  const c = calc();
+  const txt = ['🏖️ Praia Branca · domingo 13/12', '', `Cada um paga: ${brl.format(c.pp)}`, `Total do carro: ${brl.format(c.total)} (${c.pes} pessoas)`, '']
+    .concat(c.items.map((i) => `${i[0]} ${i[1]}: ${brl.format(i[3])}`))
+    .concat(['', `Com almoço e bebida: ${brl.format(c.pp + st.almoco)} por pessoa`]).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Resumo copiado. É só colar no grupo.'); }
+  catch (e) { toast('Não deu para copiar aqui.'); }
+});
+
+fill(); render(); go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
