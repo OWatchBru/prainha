@@ -64,9 +64,48 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;line-height:1.1;margin:6p
 </style>
 <nav class="seg" role="tablist" aria-label="Seções">
 <button role="tab" data-tab="resumo" aria-selected="true">Resumo</button>
+<button role="tab" data-tab="gastos" aria-selected="false">Gastos</button>
 <button role="tab" data-tab="ajustes" aria-selected="false">Ajustes</button>
 <button role="tab" data-tab="comparar" aria-selected="false">Comparar</button>
 </nav>
+
+<style>
+.seg{grid-template-columns:repeat(4,minmax(0,1fr))}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px}
+.who b{font-weight:600}
+.link{border:0;background:none;color:var(--teal);font-size:15px;padding:8px 0 8px 10px;cursor:pointer}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:0}
+.add input{border:0;background:transparent;color:var(--ink);font:inherit;font-size:17px;padding:13px 16px;min-height:46px}
+.add input:focus{outline:none}
+.add .val{border-left:.5px solid var(--sep);text-align:right;font-variant-numeric:tabular-nums}
+.add-btn{display:block;width:100%;border:0;background:var(--teal);color:#fff;border-radius:12px;min-height:48px;font-size:17px;font-weight:600;margin-top:10px;cursor:pointer}
+.add-btn:disabled{opacity:.5}
+.add-btn:focus-visible,.link:focus-visible,.del:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.g-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g-sum div{background:var(--cell);border-radius:12px;padding:12px 14px}
+.g-sum small{display:block;color:var(--sub);font-size:13px}
+.g-sum b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.gasto{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 16px;position:relative}
+.gasto+.gasto::before,.saldo+.saldo::before{content:"";position:absolute;left:62px;right:0;top:0;border-top:.5px solid var(--sep)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+.gasto .t{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gasto .m{color:var(--sub);font-size:13px}
+.gasto .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.del{border:0;background:var(--fill);color:var(--sub);border-radius:14px;min-width:28px;height:28px;font-size:13px;cursor:pointer;padding:0 8px}
+.del.armed{background:#ff3b30;color:#fff}
+.saldo{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 16px;position:relative}
+.saldo .r{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.saldo .r small{display:block;font-weight:400;font-size:12px;color:var(--sub)}
+.pos{color:#248a3d}.neg{color:#d70015}
+.empty{padding:18px 16px;color:var(--sub);font-size:15px;text-align:center}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:end center;z-index:5;padding:16px}
+.sheet[hidden]{display:none}
+.sheet>div{background:var(--bg);border-radius:16px;padding:20px 16px calc(env(safe-area-inset-bottom) + 16px);width:100%;max-width:560px}
+.sheet h3{margin:0 0 4px;font-size:20px}
+.sheet p{margin:0 0 14px;color:var(--sub);font-size:15px}
+.sheet input{width:100%;border:0;background:var(--cell);color:var(--ink);border-radius:12px;font:inherit;font-size:17px;padding:13px 16px}
+.sheet input:focus{outline:2px solid var(--teal)}
+</style>
 
 <style>
 .donut{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;align-items:center}
@@ -84,7 +123,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;line-height:1.1;margin:6p
 .track{height:6px;border-radius:3px;background:var(--fill);margin-top:8px;overflow:hidden}
 .track div{height:100%;border-radius:3px;transition:width .25s ease}
 .note{color:var(--sub);font-size:13px;margin:8px 16px 0;line-height:1.4}
-@media(max-width:360px){.donut{grid-template-columns:1fr;justify-items:center}}
+@media(max-width:420px){.donut{grid-template-columns:1fr;justify-items:center}.legend{width:100%}}
 </style>
 <section class="view" id="v-resumo" role="tabpanel">
 <div class="card donut"><svg viewBox="0 0 42 42" role="img" id="donut" aria-label="Composição do custo"></svg><ul class="legend" id="legend"></ul></div>
@@ -92,6 +131,41 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;line-height:1.1;margin:6p
 <div class="group" id="items"></div>
 <p class="note">Comida, bebida e barco até a praia ficam fora do total do carro. O almoço entra só no valor "Com almoço".</p>
 </section>
+
+<section class="view" id="v-gastos" role="tabpanel" hidden>
+<div class="group who"><span>Você é <b id="me-name">—</b></span><button class="link" id="me-change">Trocar</button></div>
+
+<p class="h2">Lançar um gasto do grupo</p>
+<form id="add-form" autocomplete="off">
+<div class="group add">
+<input id="g-oque" placeholder="O que foi? Ex.: água" maxlength="60" aria-label="O que foi comprado">
+<input id="g-valor" class="val" placeholder="R$ 0,00" inputmode="decimal" aria-label="Valor em reais">
+</div>
+<button class="add-btn" id="add-btn" type="submit">Adicionar</button>
+</form>
+
+<p class="h2">Resumo dos gastos do grupo</p>
+<div class="g-sum">
+<div><small>Total gasto</small><b id="g-total">R$ 0,00</b></div>
+<div><small>Cada um (÷ <span id="g-n">4</span>)</small><b id="g-cada">R$ 0,00</b></div>
+</div>
+
+<p class="h2">Quem paga quem</p>
+<div class="group" id="g-saldos"><div class="empty">Ainda não tem gasto lançado.</div></div>
+
+<p class="h2">Lançamentos <span id="g-status"></span></p>
+<div class="group" id="g-lista"><div class="empty">Carregando…</div></div>
+<p class="note">A lista é a mesma em todos os celulares e atualiza sozinha. A divisão usa o número de pessoas da aba Ajustes. Esses gastos não entram no custo do carro.</p>
+</section>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
+<div>
+<h3 id="sheet-t">Qual é o seu nome?</h3>
+<p>Aparece ao lado de cada gasto que você lançar.</p>
+<form id="name-form" autocomplete="off"><input id="name-in" maxlength="30" placeholder="Ex.: Bruno" aria-label="Seu nome">
+<button class="add-btn" type="submit">Salvar</button></form>
+</div>
+</div>
 
 <style>
 .cell{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 16px;position:relative}
@@ -229,6 +303,7 @@ function calc() {
 
 function render() {
   const c = calc();
+  window.prainhaPessoas = c.pes; dispatchEvent(new Event('prainha:pessoas'));
   $('pp').textContent = brl.format(c.pp);
   $('total').textContent = brl.format(c.total);
   $('almoco-pp').textContent = brl.format(c.pp + st.almoco);
@@ -270,7 +345,7 @@ $('reset').addEventListener('click', () => {
 
 const tabs = [...document.querySelectorAll('[data-tab]')];
 function go(name) {
-  if (!['resumo','ajustes','comparar'].includes(name)) name = 'resumo';
+  if (!['resumo','gastos','ajustes','comparar'].includes(name)) name = 'resumo';
   for (const t of tabs) t.setAttribute('aria-selected', t.dataset.tab === name);
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'v-' + name;
 }
@@ -292,6 +367,128 @@ $('copy').addEventListener('click', async () => {
 });
 
 fill(); render(); go(location.hash.slice(1));
+}
+</script>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const brl = new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
+const hora = new Intl.DateTimeFormat('pt-BR', {weekday: 'short', hour: '2-digit', minute: '2-digit'});
+const VIAGEM = 'prainha-2026-12-13';
+const NAME_KEY = 'prainha-nome';
+const CORES = ['#0f7b84', '#e8590c', '#7048e8', '#d6336c', '#2b8a3e', '#1971c2', '#f08c00', '#5c7cfa'];
+const cor = (s) => { let h = 0; for (const ch of s.toLowerCase()) h = (h * 31 + ch.codePointAt(0)) >>> 0; return CORES[h % CORES.length]; };
+const ini = (s) => (s.trim()[0] || '?').toUpperCase();
+const parse = (s) => { s = String(s ?? '').replace(/\s|R\$/g, ''); if (!s) return NaN; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return parseFloat(s); };
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const avatar = (nome) => { const a = el('span', 'av', ini(nome)); a.style.background = cor(nome); return a; };
+
+let me = '';
+try { me = localStorage.getItem(NAME_KEY) || ''; } catch (e) {}
+function showMe() { $('me-name').textContent = me || '—'; }
+function askName() { $('name-in').value = me; $('sheet').hidden = false; setTimeout(() => $('name-in').focus(), 50); }
+$('me-change').addEventListener('click', askName);
+$('name-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const v = $('name-in').value.trim().slice(0, 30);
+  if (!v) return;
+  me = v; try { localStorage.setItem(NAME_KEY, me); } catch (e) {}
+  $('sheet').hidden = true; showMe(); draw();
+});
+showMe();
+document.querySelectorAll('[data-tab="gastos"]').forEach((t) => t.addEventListener('click', () => { if (!me) askName(); }));
+if (location.hash === '#gastos' && !me) askName();
+
+let gastos = [];
+let db = null, fs = null;
+
+function draw() {
+  const pessoas = Math.max(1, window.prainhaPessoas || 4);
+  const total = gastos.reduce((a, g) => a + g.valor, 0);
+  const cada = total / pessoas;
+  $('g-total').textContent = brl.format(total);
+  $('g-cada').textContent = brl.format(cada);
+  $('g-n').textContent = pessoas;
+
+  const lista = $('g-lista'); lista.replaceChildren();
+  if (!gastos.length) lista.append(el('div', 'empty', 'Nenhum gasto ainda. Lance o primeiro acima.'));
+  for (const g of gastos) {
+    const row = el('div', 'gasto');
+    const mid = el('div');
+    mid.append(el('div', 't', g.oque), el('div', 'm', g.quem + (g.em ? ' · ' + hora.format(g.em) : ' · enviando…')));
+    const del = el('button', 'del', '✕');
+    del.setAttribute('aria-label', 'Apagar ' + g.oque);
+    del.addEventListener('click', async () => {
+      if (!del.classList.contains('armed')) { del.classList.add('armed'); del.textContent = 'Apagar'; setTimeout(() => { del.classList.remove('armed'); del.textContent = '✕'; }, 3000); return; }
+      del.disabled = true;
+      try { await fs.deleteDoc(fs.doc(db, 'viagens', VIAGEM, 'gastos', g.id)); } catch (e) { del.disabled = false; $('g-status').textContent = '· não deu para apagar'; }
+    });
+    row.append(avatar(g.quem), mid, el('span', 'v', brl.format(g.valor)), del);
+    lista.append(row);
+  }
+
+  const pagos = new Map();
+  for (const g of gastos) pagos.set(g.quem, (pagos.get(g.quem) || 0) + g.valor);
+  const saldos = $('g-saldos'); saldos.replaceChildren();
+  if (!gastos.length) { saldos.append(el('div', 'empty', 'Ainda não tem gasto lançado.')); return; }
+  for (const [nome, pago] of [...pagos].sort((a, b) => b[1] - a[1])) {
+    const s = pago - cada;
+    const row = el('div', 'saldo');
+    const mid = el('div'); mid.append(el('div', null, nome), el('div', 'm', 'pagou ' + brl.format(pago)));
+    mid.lastChild.style.cssText = 'color:var(--sub);font-size:13px';
+    const r = el('div', 'r ' + (s >= 0 ? 'pos' : 'neg'), (s >= 0 ? 'recebe ' : 'paga ') + brl.format(Math.abs(s)));
+    row.append(avatar(nome), mid, r);
+    saldos.append(row);
+  }
+  const outros = pessoas - pagos.size;
+  if (outros > 0 && cada > 0) {
+    const row = el('div', 'saldo');
+    const a = el('span', 'av', '+' + outros); a.style.background = '#8e8e93';
+    const mid = el('div'); mid.append(el('div', null, outros === 1 ? 'Quem não lançou nada' : `Os outros ${outros}, que não lançaram nada`));
+    row.append(a, mid, el('div', 'r neg', 'paga ' + brl.format(cada) + (outros > 1 ? ' cada' : '')));
+    saldos.append(row);
+  }
+}
+addEventListener('prainha:pessoas', draw);
+
+$('add-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (!me) { askName(); return; }
+  const oque = $('g-oque').value.trim().slice(0, 60);
+  const valor = Math.round(parse($('g-valor').value) * 100) / 100;
+  if (!oque) { $('g-oque').focus(); return; }
+  if (!(valor > 0 && valor <= 5000)) { $('g-valor').focus(); return; }
+  if (!db) { $('g-status').textContent = '· sem conexão'; return; }
+  $('add-btn').disabled = true;
+  try {
+    await fs.addDoc(fs.collection(db, 'viagens', VIAGEM, 'gastos'), {quem: me, oque, valor, em: fs.serverTimestamp()});
+    $('g-oque').value = ''; $('g-valor').value = ''; $('g-status').textContent = '';
+  } catch (e) { $('g-status').textContent = '· não deu para salvar, tente de novo'; }
+  $('add-btn').disabled = false;
+});
+
+draw();
+try {
+  const app = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+  fs = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+  const fb = app.initializeApp({
+    apiKey: 'AIzaSyAuDTZwTa1fS2JjqRzDBmYGkkDcn9yspCs',
+    authDomain: 'prainha-a48c5.firebaseapp.com',
+    projectId: 'prainha-a48c5',
+    storageBucket: 'prainha-a48c5.firebasestorage.app',
+    messagingSenderId: '269219353400',
+    appId: '1:269219353400:web:b472ffb1736084a818a7cd'
+  });
+  db = fs.getFirestore(fb);
+  const q = fs.query(fs.collection(db, 'viagens', VIAGEM, 'gastos'), fs.orderBy('em', 'desc'));
+  fs.onSnapshot(q, (snap) => {
+    gastos = snap.docs.map((d) => { const x = d.data({serverTimestamps: 'estimate'}); return {id: d.id, quem: String(x.quem || '?'), oque: String(x.oque || ''), valor: Number(x.valor) || 0, em: x.em ? x.em.toDate() : null}; });
+    $('g-status').textContent = '· ao vivo';
+    draw();
+  }, () => { $('g-status').textContent = '· sem conexão'; });
+} catch (e) {
+  $('g-status').textContent = '· sem conexão';
+  $('g-lista').replaceChildren(el('div', 'empty', 'Não deu para conectar. Confira a internet e abra de novo.'));
 }
 </script>
 </body>
